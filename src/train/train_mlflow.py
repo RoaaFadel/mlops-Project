@@ -20,6 +20,7 @@ from pathlib import Path
 
 import joblib
 import mlflow
+from mlflow.tracking import MlflowClient
 import numpy as np
 import pandas as pd
 from mlflow.models import infer_signature
@@ -234,12 +235,35 @@ def main() -> None:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
     promoted_model = mlflow.sklearn.load_model(best["model_uri"])
+        # Register the promoted model in MLflow Model Registry
+    REGISTERED_MODEL_NAME = "telecom-churn-classifier"
+
+    registered_model = mlflow.register_model(
+        model_uri=best["model_uri"],
+        name=REGISTERED_MODEL_NAME
+    )
+
+    registry_client = MlflowClient()
+
+    registry_client.set_registered_model_alias(
+        name=REGISTERED_MODEL_NAME,
+        alias="champion",
+        version=registered_model.version
+    )
+
+    print(
+        f"Registered model version: {registered_model.version}"
+    )
+    
 
     joblib.dump(promoted_model, MODEL_DIR / "model.joblib")
 
     metadata = {
         "model_version": os.getenv("GIT_SHA", "local")[:7],
         "model_name": best["name"],
+        "registry_model_name": REGISTERED_MODEL_NAME,
+        "registry_version": registered_model.version,
+        "registry_alias": "champion",
         "run_id": best["run_id"],
         "data_file": DATA_FILE,
         "data_sha256": data_sha,

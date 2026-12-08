@@ -8,9 +8,9 @@ The model predicts whether a telecom customer will leave the service (churn). A 
 
 | Candidate | Why I tried it | AUC | F1 | Lowest F1 per slice | P95 latency (ms) | Size (KB) | MLflow run ID |
 |---|---|---:|---:|---:|---:|---:|---|
-| Logistic Regression | Simple, fast, interpretable baseline | 0.8049 | 0.4856 | 0.0000 (two-year) | 35.2619 | 3.5479 | c1281d886bda426195c2d0364a69183f |
-| Random Forest | Captures nonlinear relationships and feature interactions | 0.7889 | 0.5194 | 0.1667 (two-year) | 31.7272 | 4178.4082 | 7657c44217de44a0b7e570d1e9685006 |
-| Gradient Boosting | Tests a boosting-based tree ensemble | 0.7889 | 0.5040 | 0.0000 (two-year) | 6.6681 | 141.1133 | c05d6848e3a64aa781eba91962b5d27a |
+| Logistic Regression | Simple, interpretable baseline | 0.8049 | 0.4856 | 0.0000 (two-year) | 7.7 | 3.55 | 1b2c68af52d3445c8508c179bea2f53e |
+| Random Forest | Captures nonlinear relationships and feature interactions | 0.7889 | 0.5194 | 0.1667 (two-year) | 28.1629 | 4178.41 | 4da29b15cf004ecea2ec7f9a152d70ac |
+| Gradient Boosting | Tests a boosting-based tree ensemble | 0.7889 | 0.5040 | 0.0000 (two-year) | 5.7 | 141.11 | 8a2b1ef6e29c4d909e0159b2e7de201e |
 
 ## The champion
 
@@ -18,9 +18,14 @@ Random Forest was selected because it achieved the highest overall F1 score (0.5
 
 All three candidates passed the minimum AUC requirement of 0.70. Random Forest was therefore selected based on F1.
 
-The trade-off is its larger model size (4178.4082 KB). Its measured P95 latency was 31.7272 ms, compared with 35.2619 ms for Logistic Regression and 6.6681 ms for Gradient Boosting.
+The selected model is registered in MLflow Model Registry:
 
-It also achieved a better minimum contract-slice F1 (0.1667) than the other candidates, although performance on the two-year contract slice remains weak.
+- Registered model: `telecom-churn-classifier`
+- Version: `2`
+- Alias: `champion`
+- Run ID: `4da29b15cf004ecea2ec7f9a152d70ac`
+
+The trade-off is its larger model size (4178.41 KB) and higher latency than Gradient Boosting (28.1629 ms versus 5.7 ms). It achieved a better minimum contract-slice F1 (0.1667) than the other candidates, although performance on the two-year contract slice remains weak.
 
 ## My promotion rules
 
@@ -28,6 +33,7 @@ It also achieved a better minimum contract-slice F1 (0.1667) than the other cand
 - Selection rule: Among eligible models, select the model with the highest F1. Break ties using higher AUC, then lower P95 latency.
 - P95 latency is measured and logged, but no formal latency rejection threshold has been configured yet.
 - Minimum gain to replace the champion: Not configured yet.
+- The selected model is registered in MLflow Model Registry, and the `champion` alias is updated to the newly promoted version.
 
 ## What I would check next
 
