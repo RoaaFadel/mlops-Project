@@ -8,9 +8,9 @@ The model predicts whether a telecom customer will leave the service (churn). A 
 
 | Candidate | Why I tried it | AUC | F1 | Lowest F1 per slice | P95 latency (ms) | Size (KB) | MLflow run ID |
 |---|---|---:|---:|---:|---:|---:|---|
-| Logistic Regression | Simple, fast, interpretable baseline | 0.8049 | 0.4856 | 0.0000 (two-year) | 6.5748 | 3.55 | 67d5a28a8f1b4b6f962a5d8c73f41af9 |
-| Random Forest | Captures nonlinear relationships and feature interactions | 0.7889 | 0.5194 | 0.1667 (two-year) | 35.1380 | 4178.41 | 420304d5f85c484c9de40fc2710fbf32 |
-| Gradient Boosting | Tests a boosting-based tree ensemble | 0.7889 | 0.5040 | 0.0000 (two-year) | 6.0997 | 141.11 | 7869f3206c674929a4734931a6bce6cf |
+| Logistic Regression | Simple, fast, interpretable baseline | 0.8049 | 0.4856 | 0.0000 (two-year) | 35.2619 | 3.5479 | c1281d886bda426195c2d0364a69183f |
+| Random Forest | Captures nonlinear relationships and feature interactions | 0.7889 | 0.5194 | 0.1667 (two-year) | 31.7272 | 4178.4082 | 7657c44217de44a0b7e570d1e9685006 |
+| Gradient Boosting | Tests a boosting-based tree ensemble | 0.7889 | 0.5040 | 0.0000 (two-year) | 6.6681 | 141.1133 | c05d6848e3a64aa781eba91962b5d27a |
 
 ## The champion
 
@@ -18,7 +18,9 @@ Random Forest was selected because it achieved the highest overall F1 score (0.5
 
 All three candidates passed the minimum AUC requirement of 0.70. Random Forest was therefore selected based on F1.
 
-The trade-off is its higher prediction latency (35.138 ms) and larger model size (4178.41 KB). It also achieved a better minimum contract-slice F1 (0.1667) than the other candidates, although performance on the two-year contract slice remains weak.
+The trade-off is its larger model size (4178.4082 KB). Its measured P95 latency was 31.7272 ms, compared with 35.2619 ms for Logistic Regression and 6.6681 ms for Gradient Boosting.
+
+It also achieved a better minimum contract-slice F1 (0.1667) than the other candidates, although performance on the two-year contract slice remains weak.
 
 ## My promotion rules
 

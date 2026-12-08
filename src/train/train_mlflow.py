@@ -149,12 +149,22 @@ def main() -> None:
                 k: round(float(v), 4) for k, v in metrics.items()
             })
 
-            signature = infer_signature(X_te, proba)
+            signature_input = X_te.head(3).copy()
+            signature_input[schema.NUMERIC] = (
+             signature_input[schema.NUMERIC].astype("float64")
+            )
+
+            signature_output = model.predict(signature_input)
+
+            signature = infer_signature(
+              signature_input,
+              signature_output
+            )
             info = mlflow.sklearn.log_model(
                 model,
                 name="model",
                 signature=signature,
-                input_example=X_te.head(3),
+                input_example=signature_input,
                 skops_trusted_types=["sklearn.tree._tree.Tree"]
             )
             mlflow.set_tag("model_uri", info.model_uri)
@@ -219,18 +229,36 @@ def main() -> None:
             status
         )
 
+        # Save the promoted model for the FastAPI service
+    MODEL_DIR = Path("models")
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+
+    promoted_model = mlflow.sklearn.load_model(best["model_uri"])
+
+    joblib.dump(promoted_model, MODEL_DIR / "model.joblib")
+
+    metadata = {
+        "model_version": os.getenv("GIT_SHA", "local")[:7],
+        "model_name": best["name"],
+        "run_id": best["run_id"],
+        "data_file": DATA_FILE,
+        "data_sha256": data_sha,
+        "auc": round(best["auc"], 4),
+        "f1": round(best["f1"], 4),
+        "p95_latency_ms": round(best["p95_latency_ms"], 4),
+        "size_kb": round(best["size_kb"], 4),
+        "promotion_status": "PROMOTED",
+    }
+
+    (MODEL_DIR / "metadata.json").write_text(
+        json.dumps(metadata, indent=2)
+    )
+
     print(json.dumps({
         "batch": BATCH,
         "experiment": EXPERIMENT,
-        "data_sha256": data_sha,
-        "promotion_gate": {
-            "minimum_auc": MIN_AUC,
-            "selected_model": best["name"],
-            "selected_run_id": best["run_id"],
-            "selected_auc": round(best["auc"], 4),
-            "selected_f1": round(best["f1"], 4),
-            "status": "PROMOTED"
-        }
+        "promotion_gate": metadata,
+        "saved_model": str(MODEL_DIR / "model.joblib"),
     }, indent=2))
 
 
