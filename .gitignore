@@ -25,3 +25,4 @@ data/raw/*
 # Python cache
 __pycache__/
 *.py[cod]
+.venv-part2/
