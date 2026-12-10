@@ -19,8 +19,7 @@ infra/backend.hcl
 infra/terraform.tfvars
 infra/tfplan
 # Local datasets
-data/raw/*
-!data/raw/telecom_churn.csv
+data/
 
 # Python cache
 __pycache__/
