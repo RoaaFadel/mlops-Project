@@ -1,0 +1,12 @@
+# Runtime-only dependencies for the API container.
+# MLflow is NOT here: the service only loads models/model.joblib, so leaving
+# MLflow out makes the image smaller and gives the security scan less to flag.
+fastapi==0.143.0
+uvicorn==0.54.0
+pandas==3.0.6
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.4.6
+scipy==1.17.1
+pydantic==2.14.0
+prometheus-client==0.26.0

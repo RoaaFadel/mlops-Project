@@ -3,7 +3,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-models/
+# Only the promoted model is committed (needed for the Docker image and CI gate)
+models/*
+!models/model.joblib
+!models/metadata.json
 artifacts/*
 !artifacts/.gitkeep
 !artifacts/champion.json

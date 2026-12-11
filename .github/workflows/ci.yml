@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege by default; the build job asks for package write only for itself.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-serve.txt "pytest>=8.0,<10.0" "httpx>=0.27,<1.0"
+
+      - name: Run tests
+        run: python -m pytest -v
+
+  promotion-gate:
+    name: Model promotion gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the promoted model passed the MLflow gate
+        run: python scripts/check_promotion.py models/metadata.json
+
+  build-scan-push:
+    name: Build, scan and push image
+    needs: [test, promotion-gate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image name (GHCR needs lowercase)
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: |
+          docker build \
+            --label org.opencontainers.image.revision=${GITHUB_SHA} \
+            -t "$IMAGE:sha-$SHORT_SHA" \
+            -t "$IMAGE:latest" .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name churn-api -p 8000:8000 "$IMAGE:sha-$SHORT_SHA"
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8000/health; then echo; break; fi
+            sleep 2
+          done
+          curl -fs http://localhost:8000/health
+          curl -fs -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"tenure_months": 24, "monthly_charges": 75.5, "support_calls": 2, "contract": "one-year", "internet_service": "fiber"}'
+          echo
+          test "$(docker exec churn-api id -u)" != "0"   # must not run as root
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs churn-api || true
+
+      # trivy-action 0.35.0 + Trivy v0.69.3 are the known-safe versions after the
+      # March 2026 supply-chain incident (CVE-2026-33634). Do not use older tags or "latest".
+      - name: Security scan (Trivy)
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          version: v0.69.3
+          image-ref: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push "$IMAGE:sha-$SHORT_SHA"
+          docker push "$IMAGE:latest"
+          echo "Pushed $IMAGE:sha-$SHORT_SHA" >> "$GITHUB_STEP_SUMMARY"
