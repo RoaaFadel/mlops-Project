@@ -30,7 +30,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     MODEL_PATH=/app/models/model.joblib
 
-# Upgrade OS packages to patch fixed high-severity vulnerabilities, then create non-root user
+# Apply Debian security updates (fixes the glibc/openssl/zstd CVEs Trivy flagged
+# in the base image), then run as an unprivileged user, never as root
 RUN apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/* && \
