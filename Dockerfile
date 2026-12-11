@@ -30,8 +30,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     MODEL_PATH=/app/models/model.joblib
 
-# Run as an unprivileged user, never as root
-RUN groupadd --gid 10001 app && \
+# Upgrade OS packages to patch fixed high-severity vulnerabilities, then create non-root user
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd --gid 10001 app && \
     useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
 WORKDIR /app
