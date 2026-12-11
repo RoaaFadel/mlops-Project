@@ -1,0 +1,11 @@
+{
+  "model_version": "local",
+  "data_file": "data/raw/telecom_churn.csv",
+  "data_sha256": "51ce3c6b244a",
+  "auc": 0.837,
+  "f1": 0.706,
+  "trained_at": "2026-12-11T15:31:49+00:00",
+  "model_name": "telecom-churn-classifier",
+  "run_id": "local-promoted-run",
+  "promotion_status": "PROMOTED"
+}
