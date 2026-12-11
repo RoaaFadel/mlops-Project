@@ -1,0 +1,16 @@
+{
+  "model_version": "3",
+  "git_sha": "local",
+  "registry_model_name": "telecom-churn-classifier",
+  "registry_version": 3,
+  "registry_alias": "champion",
+  "run_id": "69b0e376aba845268f2f12ae826d6736",
+  "model": "random_forest",
+  "data_sha256": "88ada11dc1fd",
+  "auc": 0.7889,
+  "f1": 0.5194,
+  "p95_latency_ms": 29.1769,
+  "size_kb": 4178.4082,
+  "trained_at": "2026-12-09T02:24:42+00:00",
+  "promotion_status": "PROMOTED"
+}

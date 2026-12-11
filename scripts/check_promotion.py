@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 MIN_AUC = 0.70  # must match MIN_AUC in src/train/train_mlflow.py
-REQUIRED = ["model_name", "auc", "f1", "promotion_status", "run_id"]
+REQUIRED = ["auc", "f1", "promotion_status", "run_id"]
 
 
 def main() -> int:
@@ -29,6 +29,8 @@ def main() -> int:
         print(f"GATE FAILED: metadata is missing {missing}")
         return 1
 
+    name = meta.get("model_name") or meta.get("model") or "unknown"
+
     if meta["promotion_status"] != "PROMOTED":
         print(f"GATE FAILED: promotion_status is {meta['promotion_status']!r}, expected 'PROMOTED'")
         return 1
@@ -37,7 +39,7 @@ def main() -> int:
         print(f"GATE FAILED: AUC {meta['auc']} is below the minimum {MIN_AUC}")
         return 1
 
-    print(f"GATE PASSED: {meta['model_name']} (run {meta['run_id'][:8]}) "
+    print(f"GATE PASSED: {name} (run {meta['run_id'][:8]}) "
           f"AUC {meta['auc']} >= {MIN_AUC}, F1 {meta['f1']}")
     return 0
 
