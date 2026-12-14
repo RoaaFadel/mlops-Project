@@ -28,3 +28,10 @@ data/
 __pycache__/
 *.py[cod]
 .venv-part2/
+
+# Lab 4 local Terraform files
+infra-local/.terraform/
+infra-local/*.tfstate
+infra-local/*.tfstate.*
+infra-local/terraform.tfvars
+infra-local/tfplan
