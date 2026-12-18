@@ -148,3 +148,12 @@ def test_api_passes_features_in_training_schema_order():
         "contract",
         "internet_service",
     ]
+
+def test_metrics_endpoint_returns_prometheus_metrics():
+    with make_client(FakeModel()) as client:
+        response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "text/plain" in response.headers["content-type"]
+    assert "http_requests_total" in response.text
+    assert "http_request_duration_seconds" in response.text
