@@ -1,0 +1,42 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: churn-api-slo
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: churn-api-slo
+      interval: 30s
+      rules:
+        - record: churn_api:availability:ratio_rate5m
+          expr: |
+            sum(rate(http_requests_total{path!="/metrics",status!~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{path!="/metrics"}[5m])), 0.000001)
+
+        - record: churn_api:latency:p95_seconds
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{path="/predict"}[5m]))
+            )
+
+        - alert: ChurnAPIAvailabilityBelowSLO
+          expr: churn_api:availability:ratio_rate5m < 0.99
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: "Churn API availability is below 99%"
+            description: "The Churn API availability has been below 99% for 2 minutes."
+
+        - alert: ChurnAPILatencyAboveSLO
+          expr: churn_api:latency:p95_seconds > 0.3
+          for: 2m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "Churn API p95 latency is above 300ms"
+            description: "The Churn API p95 prediction latency has exceeded 300ms for 2 minutes."
