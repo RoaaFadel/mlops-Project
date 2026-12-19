@@ -1,0 +1,6 @@
+owner     = "<your-github-user>"
+prefix    = "ai381-<your-name>"
+image     = "ghcr.io/<github-user>/<your-image-name>"
+image_tag = "<short-commit-sha>"
+# Windows only (PowerShell or Git Bash). Remove this line on Linux, macOS and WSL:
+# docker_host = "npipe:////./pipe/docker_engine"

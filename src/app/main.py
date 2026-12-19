@@ -1,21 +1,17 @@
-"""FastAPI endpoints for serving the promoted telecom churn model.
 
-Run from the repository root with:
-    uvicorn src.app.main:app --host 0.0.0.0 --port 8000
-
-The service loads the complete scikit-learn Pipeline saved by the training
-workflow. The pipeline itself performs scaling and one-hot encoding.
-"""
+"""FastAPI endpoints for serving the promoted telecom churn model."""
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 from src import schema
@@ -23,10 +19,26 @@ from src import schema
 logger = logging.getLogger(__name__)
 DEFAULT_MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/model.joblib"))
 
+HTTP_REQUESTS = Counter(
+    "http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status"],
+)
+
+HTTP_REQUEST_DURATION = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request duration in seconds",
+    ["method", "path"],
+)
+
+CHURN_PREDICTION_PROBABILITY = Histogram(
+    "churn_prediction_probability",
+    "Distribution of predicted churn probabilities",
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+
 
 class PredictionRequest(BaseModel):
-    """One customer record using the exact feature names expected by the model."""
-
     model_config = ConfigDict(extra="forbid")
 
     tenure_months: FiniteFloat = Field(ge=0)
@@ -42,7 +54,6 @@ class PredictionResponse(BaseModel):
 
 
 def load_model(model_path: Path):
-    """Load a trusted joblib artifact containing the complete sklearn pipeline."""
     if not model_path.is_file():
         raise FileNotFoundError(f"Model artifact was not found: {model_path}")
     return joblib.load(model_path)
@@ -50,20 +61,18 @@ def load_model(model_path: Path):
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Load the model once when the service starts, unless injected for testing."""
     if application.state.model is None:
         try:
             application.state.model = load_model(application.state.model_path)
             application.state.model_load_error = None
             logger.info("Churn model loaded successfully")
-        except Exception as exc:  # keep the API process alive so health reports the problem
+        except Exception as exc:
             application.state.model_load_error = str(exc)
             logger.exception("Could not load churn model")
     yield
 
 
 def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
-    """Application factory; model injection keeps API tests independent of MLflow."""
     application = FastAPI(
         title="Telecom Customer Churn API",
         description="Predicts the probability that a telecom customer will churn.",
@@ -73,6 +82,33 @@ def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
     application.state.model = model
     application.state.model_path = Path(model_path) if model_path else DEFAULT_MODEL_PATH
     application.state.model_load_error = None
+
+    @application.middleware("http")
+    async def record_metrics(request: Request, call_next):
+        start_time = time.perf_counter()
+        response = await call_next(request)
+        duration = time.perf_counter() - start_time
+
+        path = request.url.path
+        if path != "/metrics":
+            HTTP_REQUESTS.labels(
+                method=request.method,
+                path=path,
+                status=str(response.status_code),
+            ).inc()
+            HTTP_REQUEST_DURATION.labels(
+                method=request.method,
+                path=path,
+            ).observe(duration)
+
+        return response
+
+    @application.get("/metrics")
+    def metrics():
+        return Response(
+            content=generate_latest(),
+            media_type=CONTENT_TYPE_LATEST,
+        )
 
     @application.get("/health")
     def health(request: Request):
@@ -92,7 +128,6 @@ def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
                 detail="Prediction model is not available",
             )
 
-        # Preserve the feature order defined by the shared training schema.
         features = pd.DataFrame([payload.model_dump()])[schema.FEATURES]
         try:
             probabilities = model.predict_proba(features)
@@ -107,6 +142,8 @@ def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
                 status_code=500,
                 detail="The model could not generate a prediction",
             ) from exc
+
+        CHURN_PREDICTION_PROBABILITY.observe(churn_probability)
 
         prediction = "Yes" if churn_probability >= 0.5 else "No"
         return PredictionResponse(
