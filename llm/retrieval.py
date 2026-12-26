@@ -28,7 +28,7 @@ class Index:
         self.vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
         self.matrix = self.vectorizer.fit_transform(self.texts)
 
-    def search(self, question: str, k: int = 2) -> list[Hit]:
+    def search(self, question: str, k: int = 3) -> list[Hit]:
         scores = cosine_similarity(self.vectorizer.transform([question]), self.matrix)[0]
         best = scores.argsort()[::-1][:k]
         return [Hit(self.files[i].name, self.texts[i], float(scores[i])) for i in best]
@@ -37,7 +37,7 @@ class Index:
 _INDEX: Index | None = None
 
 
-def retrieve(question: str, k: int = 2) -> list[Hit]:
+def retrieve(question: str, k: int = 3) -> list[Hit]:
     global _INDEX
     if _INDEX is None:
         _INDEX = Index()

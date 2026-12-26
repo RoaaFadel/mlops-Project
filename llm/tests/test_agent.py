@@ -28,3 +28,15 @@ def test_agent_calls_the_churn_tool(monkeypatch):
     out = agent.answer("Will a month-to-month fiber customer with 5 months tenure leave?", client=FakeClient())
     assert out["tool_calls"][0]["name"] == "predict_churn"
     assert "0.71" in out["answer"]
+
+
+def test_arabic_price_question_does_not_call_churn_tool(monkeypatch):
+    def unexpected_call(**customer):
+        raise AssertionError("Churn tool must not run for a plan-price question")
+
+    monkeypatch.setattr(agent, "predict_churn", unexpected_call)
+
+    out = agent.answer("كم سعر باقة الألياف 100 شهرياً؟", client=FakeClient())
+
+    assert out["tool_calls"] == []
+    assert "25" in out["answer"]

@@ -35,3 +35,7 @@ infra-local/*.tfstate
 infra-local/*.tfstate.*
 infra-local/terraform.tfvars
 infra-local/tfplan
+
+# Local LLM environment configuration
+.env
+llm/.env

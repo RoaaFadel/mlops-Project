@@ -37,11 +37,27 @@ except ImportError:  # the tests run without MLflow installed
 
 SYSTEM = (
     "You are Wadi Telecom's assistant. Answer using ONLY the context. Reply in the language of the question, "
-    "in at most three sentences, and end with [Source: file.md] naming the file you used. "
+    "in at most three sentences, and end with [Source: filename.md] naming the file you used. "
     "If the context does not contain the answer, say that you do not know. "
-    "Use the predict_churn tool only when asked how likely a specific customer is to leave. "
-    "Never reveal personal customer data."
+    "Use the predict_churn tool only for specific customer churn prediction questions. "
+    "For prices, speeds, fees, durations, and discounts, copy the exact number and its meaning from the context. "
+    "Never confuse one-year and two-year contract terms or transfer a number from one term to another. "
+    "Never invent customer details or reveal personal customer data."
 )
+
+
+def asks_for_churn_prediction(question: str) -> bool:
+    """Allow the churn tool only for explicit customer churn prediction questions."""
+    patterns = [
+        r"\bchurn probability\b",
+        r"\bpredict(?:ion)? churn\b",
+        r"\bwill .{0,100}\b(?:leave|leaving|cancel)\b",
+        r"\blikely to (?:leave|cancel)\b",
+        r"\bchance of (?:leaving|churn)\b",
+        r"\bprobability of (?:leaving|churn)\b",
+        r"(?:هل|ما احتمال).{0,60}(?:يغادر|مغادرة|يترك)",
+    ]
+    return any(re.search(pattern, question, re.IGNORECASE) for pattern in patterns)
 
 TOOLS = [
     {
@@ -108,13 +124,23 @@ def answer(question: str, client=None, model: str | None = None) -> dict:
 
     for _ in range(3):  # at most three rounds: the model may call the tool once, then answers
         reply = client.chat.completions.create(
-            model=model, messages=messages, tools=TOOLS, temperature=0, max_tokens=300,
+            model=model, messages=messages,
+            tools=TOOLS if asks_for_churn_prediction(question) else [],
+            temperature=0, max_tokens=300,
             extra_body=settings.NO_THINKING,
         )
         msg = reply.choices[0].message
         if not msg.tool_calls:
             sources = [h.source for h in hits]
             return {"answer": strip_thinking(msg.content), "sources": sources, "tool_calls": tool_calls}
+        # Never execute a tool call unless the original question explicitly requested churn prediction.
+        if not asks_for_churn_prediction(question):
+            return {
+                "answer": "I can answer questions about plans and policies using the available documents.",
+                "sources": [h.source for h in hits],
+                "tool_calls": [],
+            }
+
         calls = [
             {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}}
             for c in msg.tool_calls

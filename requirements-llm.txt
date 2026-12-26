@@ -1,3 +1,2 @@
-# Lab 6: the LLM client and the MLflow tracing used by llm/agent.py
--r requirements-mlops.txt
-openai==3.28.0
+# Lab 6: OpenAI-compatible client for the LLM agent.
+openai>=1.30,<4
