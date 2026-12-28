@@ -1,0 +1,11 @@
+# Project Part 2: runtime dependencies for the agent API container (llm/Dockerfile.agent).
+# scikit-learn for the TF-IDF retriever, openai for the OpenAI-compatible client that talks to Ollama.
+# MLflow is optional (tracing): install it separately when you run with MLFLOW_TRACKING_URI.
+fastapi==0.143.0
+uvicorn==0.54.0
+pydantic==2.14.0
+prometheus-client==0.26.0
+scikit-learn==1.9.1
+numpy==2.4.6
+scipy==1.17.1
+openai==3.76.1

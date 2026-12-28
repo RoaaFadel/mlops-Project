@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# Project Part 2: the agent API (RAG + tool calling). Same practices as the Part 1 Dockerfile:
+# multi-stage, slim pinned base, dependencies cached in their own layer, non-root user, health check.
+# Build from the repository root:
+#   docker build -f llm/Dockerfile.agent -t agent-api:local .
+#   docker run -p 8090:8090 -e LLM_BASE_URL=http://host.docker.internal:8003/v1 \
+#              -e CHURN_API_URL=http://host.docker.internal:8000 agent-api:local
+
+ARG PYTHON_VERSION=3.12
+
+FROM python:${PYTHON_VERSION}-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /build
+COPY requirements-agent.txt .
+RUN pip install -r requirements-agent.txt
+
+FROM python:${PYTHON_VERSION}-slim AS runtime
+LABEL org.opencontainers.image.title="wadi-agent-api" \
+      org.opencontainers.image.description="RAG + tool-calling agent; its tool is the Part 1 churn model" \
+      org.opencontainers.image.source="https://github.com/RoaaFadel/mlops-Project"
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    LLM_MODEL=qwen2.5:3b
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd --gid 10001 app && \
+    useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
+# The agent code and its knowledge base (llm/docs/*.md); the tests stay out of the image.
+COPY --chown=app:app llm/agent.py llm/api.py llm/guardrails.py llm/retrieval.py llm/settings.py ./llm/
+COPY --chown=app:app llm/docs/ ./llm/docs/
+USER 10001
+EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).status == 200 else 1)"
+CMD ["uvicorn", "llm.api:app", "--host", "0.0.0.0", "--port", "8090"]
