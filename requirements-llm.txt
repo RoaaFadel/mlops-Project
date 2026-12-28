@@ -1,0 +1,2 @@
+# Lab 6: OpenAI-compatible client for the LLM agent.
+openai>=1.30,<4

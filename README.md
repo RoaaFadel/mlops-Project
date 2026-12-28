@@ -307,3 +307,66 @@ Minikube deployment, which uses the locally loaded image
 For operational commands and troubleshooting, consult
 [RUNBOOK.md](RUNBOOK.md). For implementation details and architecture
 limitations, consult [architecture.md](architecture.md).
+
+## 12. Lab 6: LLM Deployment and GitOps
+
+### Architecture
+
+The project uses Qwen 2.5 3B through Ollama as its local LLM.
+
+Due to limited laptop memory, Ollama runs in an existing Docker container outside Minikube. Kubernetes and Argo CD manage the LLM access layer through an NGINX proxy.
+
+The architecture works as follows:
+
+1. Ollama runs in Docker and serves Qwen 2.5 3B on port 8003.
+2. Minikube hosts an NGINX proxy in the `llm` namespace.
+3. The proxy forwards requests to the Ollama host endpoint.
+4. A Kubernetes ClusterIP Service exposes the proxy.
+5. Argo CD manages the proxy resources from `deploy/llm`.
+
+### GitOps configuration
+
+- Argo CD Application: `ollama-llm`
+- Git branch: `lab6`
+- Manifest directory: `deploy/llm`
+- Kubernetes namespace: `llm`
+- Deployment: `ollama-proxy`
+- Service: `ollama-proxy`
+- Model: `qwen2.5:3b`
+
+The Argo CD application uses automated synchronization, pruning, and self-healing.
+
+### Accessing the LLM
+
+The local OpenAI-compatible endpoint is:
+
+`http://localhost:8004/v1`
+
+Start the Ollama Docker container and load the model before using the endpoint. Start the Kubernetes port-forward with:
+
+`kubectl port-forward -n llm svc/ollama-proxy 8004:80`
+
+Configure the agent with:
+
+`LLM_BASE_URL=http://localhost:8004/v1`
+
+### Verification
+
+The following checks were completed successfully:
+
+- Ollama model available: Qwen 2.5 3B.
+- Minikube host connectivity: successful.
+- Kubernetes proxy pod: 1/1 Running.
+- Argo CD synchronization: Synced.
+- Argo CD health: Healthy.
+- Model listing through Kubernetes: successful.
+- Chat completion through Kubernetes: successful.
+
+A test request through the Kubernetes proxy returned: `Kubernetes LLM is working.`
+
+### Resource trade-off
+
+Running the 3B model inside Minikube would put excessive pressure on the laptop's available memory. Running Ollama in a separate Docker container avoids that additional Kubernetes workload.
+
+The trade-off is that the Ollama container must be running and reachable by Minikube.
+

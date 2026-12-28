@@ -252,3 +252,63 @@ Monthly cost = sum of (quantity x dated unit price) for each row above
 | 5 | Is MLflow run only on personal machines, or on a shared server? |
 | 6 | Has anyone used cloud resources or credits that are not recorded in the repository? |
 | 7 | Is cloud deployment in scope? If so, which provider, region and traffic level? |
+
+---
+
+## 10. Lab 6: Local LLM and agent cost analysis
+
+### 10.1 Deployment facts
+
+| Item | Value |
+|---|---|
+| Model | Qwen 2.5 3B |
+| Model runtime | Ollama |
+| API compatibility | OpenAI-compatible endpoint |
+| Published image | `ghcr.io/roaafadel/mlops-project-llm:ef2ef98` |
+| Runtime deployment | Local Docker container |
+| CPU limit | 2 CPUs |
+| Memory limit | 4 GiB |
+| Host port | 8003 |
+| Cloud deployment | Not performed |
+| Paid inference API | Not used |
+
+The GHCR image was built and published through GitHub Actions. It was then pulled and run locally with Docker resource limits. This is not evidence of a production cloud deployment.
+
+### 10.2 Local benchmark measurements
+
+The following measurements were collected on the local machine. The container was restricted to 2 CPUs and 4 GiB of memory.
+
+| Concurrency | Median TTFT | Worst TTFT | Throughput |
+|---|---:|---:|---:|
+| 1 request | 0.41 seconds | 0.43 seconds | 4.7 tokens/second |
+| 4 requests | 0.49 seconds | 0.67 seconds | 7.8 tokens/second |
+
+TTFT means time to first token. These are local measurements, not cloud-provider performance guarantees.
+
+### 10.3 Cost interpretation
+
+| Cost item | Current status |
+|---|---|
+| LLM inference | No external API charge; inference ran locally |
+| Docker compute | Uses existing local hardware |
+| Model storage | Uses local disk |
+| GHCR storage | Published image; package billing depends on account and package conditions |
+| Cloud GPU or VM | Not deployed |
+| Cloud inference cost per million tokens | Not applicable; no cloud inference provider was used |
+
+A cloud cost per million tokens cannot be calculated from these local measurements. A future cloud deployment would require a selected provider, instance type, region, utilization level and current pricing.
+
+### 10.4 Lab 6 quality and testing results
+
+| Measurement | Result |
+|---|---:|
+| Automated LLM unit tests | 21 passed |
+| Golden evaluation questions | 20 |
+| Exact-match evaluation | 95% |
+| Required evaluation threshold | 70% |
+| Arabic exact match | 100% |
+| English exact match | 93.75% |
+
+The evaluation used the local golden dataset and exact-match scoring with the judge disabled. One English question about the one-year contract discount returned the wrong discount value. The overall evaluation still exceeded the configured threshold.
+
+MLflow recorded the evaluation run and the agent tracing experiment locally.
