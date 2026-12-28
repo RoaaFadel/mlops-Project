@@ -129,6 +129,22 @@ def answer(question: str, client=None, model: str | None = None) -> dict:
             temperature=0, max_tokens=300,
             extra_body=settings.NO_THINKING,
         )
+
+        # Record actual LLM token usage on the active MLflow agent span.
+        usage = getattr(reply, "usage", None)
+        if usage is not None:
+            try:
+                import mlflow
+                span = mlflow.get_current_active_span()
+                if span is not None:
+                    span.set_attributes({
+                        "llm.prompt_tokens": int(usage.prompt_tokens or 0),
+                        "llm.completion_tokens": int(usage.completion_tokens or 0),
+                        "llm.total_tokens": int(usage.total_tokens or 0),
+                    })
+            except (ImportError, AttributeError, TypeError, ValueError):
+                pass
+
         msg = reply.choices[0].message
         if not msg.tool_calls:
             sources = [h.source for h in hits]
