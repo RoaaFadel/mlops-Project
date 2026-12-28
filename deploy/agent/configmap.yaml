@@ -1,0 +1,14 @@
+# Where the agent finds its two dependencies, by in-cluster DNS name:
+#   the LLM   -> ollama-proxy service in the llm namespace (Member 1)  -> Ollama
+#   the tool  -> churn-api service in the churn namespace (Part 1)     -> /predict
+# Change a value here, push, and Argo CD rolls it out.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-config
+  namespace: agent
+data:
+  LLM_BASE_URL: "http://ollama-proxy.llm.svc.cluster.local/v1"
+  LLM_MODEL: "qwen2.5:3b"
+  LLM_TIMEOUT: "120"
+  CHURN_API_URL: "http://churn-api.churn.svc.cluster.local"

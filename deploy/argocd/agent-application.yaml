@@ -1,0 +1,22 @@
+# Project Part 2: Argo CD keeps the agent in the cluster equal to deploy/agent on main.
+#   kubectl apply -f deploy/argocd/agent-application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/RoaaFadel/mlops-Project.git
+    targetRevision: main
+    path: deploy/agent
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
