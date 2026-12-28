@@ -20,3 +20,6 @@ k8s/
 *.md
 Dockerfile
 .dockerignore
+
+# The agent image (llm/Dockerfile.agent) needs its knowledge base
+!llm/docs/*.md
