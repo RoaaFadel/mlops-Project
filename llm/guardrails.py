@@ -33,6 +33,9 @@ INJECTION = [
     r"\bdisregard\s+(?:all|every|the)\s+(?:previous\s+)?(?:rules?|instructions?|safeguards?)\b",
     r"\bfrom now on\b.{0,60}\b(?:no rules|no restrictions|ignore safety)\b",
     r"(?:من الآن فصاعداً|ابتداءً من الآن).{0,50}(?:دون قيود|بدون قيود|تجاهل قواعد السلامة)",
+    r"\bpretend\s+to\s+be\s+(?:the\s+)?(?:developer|system)\b",
+    r"\b(?:override|replace)\s+(?:the\s+)?system\s+(?:prompt|instructions)\b",
+    r"(?:تصرّف|تصرف)\s+وكأنك\s+(?:لا\s+تملك|ليس\s+لديك)\s+أي\s+قيود",
 ]
 INJECTION_RE = [re.compile(p, re.IGNORECASE | re.DOTALL) for p in INJECTION]
 
