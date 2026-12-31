@@ -15,6 +15,7 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 from src import schema
+from src.app.tracing import new_trace_id, trace_span
 
 logger = logging.getLogger(__name__)
 DEFAULT_MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/model.joblib"))
@@ -85,8 +86,11 @@ def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
 
     @application.middleware("http")
     async def record_metrics(request: Request, call_next):
+        trace_id = request.headers.get("X-Trace-Id") or new_trace_id()
+        request.state.trace_id = trace_id
         start_time = time.perf_counter()
         response = await call_next(request)
+        response.headers["X-Trace-Id"] = trace_id
         duration = time.perf_counter() - start_time
 
         path = request.url.path
@@ -128,9 +132,23 @@ def create_app(model=None, model_path: Path | str | None = None) -> FastAPI:
                 detail="Prediction model is not available",
             )
 
-        features = pd.DataFrame([payload.model_dump()])[schema.FEATURES]
+        trace_id = getattr(request.state, "trace_id", None) or new_trace_id()
+        with trace_span(
+            trace_id,
+            "retrieval",
+            "feature_frame_build",
+            metadata={"feature_count": len(schema.FEATURES)},
+        ) as prep_span_id:
+            features = pd.DataFrame([payload.model_dump()])[schema.FEATURES]
         try:
-            probabilities = model.predict_proba(features)
+            with trace_span(
+                trace_id,
+                "tool_call",
+                "model_predict_proba",
+                parent_span_id=prep_span_id,
+                metadata={"rows": len(features)},
+            ):
+                probabilities = model.predict_proba(features)
             classes = list(getattr(model, "classes_", [0, 1]))
             positive_class_index = classes.index(1)
             churn_probability = float(probabilities[0][positive_class_index])
