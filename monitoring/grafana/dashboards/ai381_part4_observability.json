@@ -1,0 +1,13 @@
+{
+  "title": "AI381 Part 4 - Observability & Monitoring",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    { "id": 1, "title": "Request Rate (RPS)", "type": "timeseries", "targets": [{ "expr": "sum(rate(http_requests_total[1m])) by (job)" }] },
+    { "id": 2, "title": "Error Rate (5xx %)", "type": "timeseries", "targets": [{ "expr": "100 * sum(rate(http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001)" }] },
+    { "id": 3, "title": "Stage Latency p95 (s)", "type": "timeseries", "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(ai381_stage_duration_seconds_bucket[5m])) by (le, stage))" }] },
+    { "id": 4, "title": "LLM Token Usage Rate", "type": "timeseries", "targets": [{ "expr": "sum(rate(ai381_llm_tokens_total[5m])) by (model, direction)" }] },
+    { "id": 5, "title": "Churn Probability Mean", "type": "timeseries", "targets": [{ "expr": "ai381_churn_probability_sum / clamp_min(ai381_churn_probability_count, 1)" }] }
+  ]
+}

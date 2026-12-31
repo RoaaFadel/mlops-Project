@@ -1,0 +1,24 @@
+groups:
+  - name: ai381_part4_slo_alerts
+    rules:
+      - alert: AI381ServiceAvailabilitySLOBreach
+        expr: (sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001)) > 0.005
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Availability SLO (<99.5%) breached"
+      - alert: AI381PredictLatencySLOBreach
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{handler="/predict"}[5m])) by (le)) > 0.3
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "/predict p95 latency > 300ms"
+      - alert: AI381LLMProxyDown
+        expr: up{job="ollama_proxy"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ollama proxy target is down"
