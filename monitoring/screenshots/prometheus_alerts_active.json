@@ -1,0 +1,21 @@
+{
+    "status": "success",
+    "data": {
+        "alerts": [
+            {
+                "labels": {
+                    "alertname": "AI381LLMProxyDown",
+                    "instance": "host.docker.internal:8004",
+                    "job": "ollama_proxy",
+                    "severity": "critical"
+                },
+                "annotations": {
+                    "summary": "Ollama proxy target is down"
+                },
+                "state": "firing",
+                "activeAt": "2026-12-31T12:40:53.195182838Z",
+                "value": "0e+00"
+            }
+        ]
+    }
+}

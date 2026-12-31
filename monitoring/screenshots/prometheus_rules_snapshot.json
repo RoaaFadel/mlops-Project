@@ -1,0 +1,86 @@
+{
+    "status": "success",
+    "data": {
+        "groups": [
+            {
+                "name": "ai381_part4_slo_alerts",
+                "file": "/etc/prometheus/alerts/ai381_alerts.yml",
+                "rules": [
+                    {
+                        "state": "inactive",
+                        "name": "AI381ServiceAvailabilitySLOBreach",
+                        "query": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001)) > 0.005",
+                        "duration": 120,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "critical"
+                        },
+                        "annotations": {
+                            "summary": "Availability SLO (<99.5%) breached"
+                        },
+                        "alerts": [],
+                        "health": "ok",
+                        "evaluationTime": 0.001385915,
+                        "lastEvaluation": "2026-12-31T12:51:56.606740361Z",
+                        "type": "alerting"
+                    },
+                    {
+                        "state": "inactive",
+                        "name": "AI381PredictLatencySLOBreach",
+                        "query": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{handler=\"/predict\"}[5m]))) > 0.3",
+                        "duration": 180,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "warning"
+                        },
+                        "annotations": {
+                            "summary": "/predict p95 latency > 300ms"
+                        },
+                        "alerts": [],
+                        "health": "ok",
+                        "evaluationTime": 0.000473373,
+                        "lastEvaluation": "2026-12-31T12:51:56.608149315Z",
+                        "type": "alerting"
+                    },
+                    {
+                        "state": "firing",
+                        "name": "AI381LLMProxyDown",
+                        "query": "up{job=\"ollama_proxy\"} == 0",
+                        "duration": 60,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "critical"
+                        },
+                        "annotations": {
+                            "summary": "Ollama proxy target is down"
+                        },
+                        "alerts": [
+                            {
+                                "labels": {
+                                    "alertname": "AI381LLMProxyDown",
+                                    "instance": "host.docker.internal:8004",
+                                    "job": "ollama_proxy",
+                                    "severity": "critical"
+                                },
+                                "annotations": {
+                                    "summary": "Ollama proxy target is down"
+                                },
+                                "state": "firing",
+                                "activeAt": "2026-12-31T12:40:53.195182838Z",
+                                "value": "0e+00"
+                            }
+                        ],
+                        "health": "ok",
+                        "evaluationTime": 0.000962398,
+                        "lastEvaluation": "2026-12-31T12:51:56.608634062Z",
+                        "type": "alerting"
+                    }
+                ],
+                "interval": 15,
+                "limit": 0,
+                "evaluationTime": 0.002938521,
+                "lastEvaluation": "2026-12-31T12:51:56.606665834Z"
+            }
+        ]
+    }
+}
